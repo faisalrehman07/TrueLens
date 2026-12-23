@@ -304,7 +304,7 @@
 <div class="hero">
   <div class="wrap">
     <h1>Real photo, or <span class="grad">AI-made?</span></h1>
-    <p class="lede">Drop in a photo or video and TrueLens inspects its provenance, camera metadata and pixel patterns — then tells you <strong>how likely it is to be AI-generated</strong>, with the evidence behind the score.</p>
+    <p class="lede">Drop in a photo or video and TrueLens runs it past a trained ML detection model, plus provenance, camera metadata and pixel-pattern checks — then tells you <strong>how likely it is to be AI-generated</strong>, with the evidence behind the score.</p>
     <div class="hero-chips">
       <span class="chip"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5z"/></svg>Result in seconds</span>
       <span class="chip"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Evidence, not just a number</span>
@@ -402,7 +402,7 @@
   <section class="block" id="how">
     <div class="sec-head">
       <h2>How TrueLens decides</h2>
-      <p>One signal alone is easy to fake or strip away. TrueLens combines three independent checks, so the verdict rests on the whole picture — not a single clue.</p>
+      <p>One signal alone is easy to fake or strip away. TrueLens combines a trained ML detection model with provenance and metadata checks, so the verdict rests on the whole picture — not a single clue.</p>
     </div>
     <div class="signals">
       <article class="signal">
@@ -480,6 +480,40 @@
       reportEmpty=$("reportEmpty"), scanSteps=$("scanSteps"), stepList=$("stepList"),
       progressBar=$("progressBar"), reportEl=$("report"), historyEl=$("history"),
       historyList=$("historyList"), viewTabs=$("viewTabs");
+
+  /* Backend API (optional). The ML detector runs server-side; point
+     this at a deployed TrueLens API to enable it, e.g. by setting
+     window.TRUELENS_API_URL before this script, adding ?api=<url> to
+     the page URL (remembered), or running the API locally on :8000.
+     With no backend reachable, checks run on-device only and the
+     report is clearly labelled as limited. */
+  var API_BASE=(function(){
+    try{
+      var q=new URLSearchParams(location.search).get("api");
+      if(q){ localStorage.setItem("truelens_api_url", q); return q.replace(/\/+$/,""); }
+      if(window.TRUELENS_API_URL) return String(window.TRUELENS_API_URL).replace(/\/+$/,"");
+      var saved=localStorage.getItem("truelens_api_url");
+      if(saved) return saved.replace(/\/+$/,"");
+      if(location.hostname==="localhost"||location.hostname==="127.0.0.1")
+        return "http://localhost:8000";
+    }catch(e){}
+    return "";
+  })();
+
+  async function scanWithBackend(file){
+    if(!API_BASE) return null;
+    var form=new FormData();
+    form.append("file", file, file.name);
+    var controller=("AbortController" in window)?new AbortController():null;
+    var timer=controller?setTimeout(function(){controller.abort();},180000):null;
+    try{
+      var res=await fetch(API_BASE+"/v1/scans",{method:"POST",body:form,
+        signal:controller?controller.signal:undefined});
+      if(!res.ok) return null;
+      return await res.json();
+    }catch(e){ return null; }
+    finally{ if(timer) clearTimeout(timer); }
+  }
 
   var history=[];        /* in-memory scan history for this session */
   var currentViews={original:"",noise:"",edges:""};
@@ -633,6 +667,26 @@
 
   /* ---------------- scoring ---------------- */
   function buildReport(info){
+    /* Backend result (with ML detector) takes precedence when present. */
+    if(info.backend && typeof info.backend.ai_probability==="number"){
+      var b=info.backend;
+      var ml=(b.evidence||[]).filter(function(e){return e.name==="ml_classifier";})[0];
+      if(ml && typeof ml.score==="number"){
+        var titles={ml_classifier:"ML detection model",content_credentials:"Content Credentials",
+          generator_fingerprint:"Generator fingerprint",exif_camera:"Camera metadata",
+          exif_software:"Software metadata",dimensions:"Image dimensions",pixel_noise:"Pixel noise analysis"};
+        var bev=(b.evidence||[]).map(function(e){
+          return {kind:e.direction==="supports_ai"?"ai":(e.direction==="supports_real"?"real":"neutral"),
+            title:titles[e.name]||e.name, detail:e.detail,
+            effect:0, effectLabel:(typeof e.score==="number"?Math.round(e.score*100)+"%":"—")};
+        });
+        var bscore=Math.max(1,Math.min(99,Math.round(b.ai_probability*100)));
+        var bband=b.verdict==="likely_ai"?"ai":(b.verdict==="likely_real"?"real":"unsure");
+        return {score:bscore, band:bband,
+          strength:Math.abs(bscore-50)>=32?"Strong":(Math.abs(bscore-50)>=16?"Moderate":"Weak"),
+          evidence:bev, backend:true};
+      }
+    }
     var ev=[]; /* {kind:'ai'|'real'|'neutral', title, detail, effect} */
     var score=50;
     function add(kind,title,detail,effect){
@@ -727,6 +781,9 @@
       add("neutral","Sample image","One of the built-in samples, included so you can see how a report reads.",0);
     }
 
+    ev.unshift({kind:"neutral",title:"Limited on-device check",
+      detail:"The ML detection model was not reached, so this score uses only metadata and pixel heuristics in your browser. Accuracy is limited — treat it as a rough indication, not a verdict.",
+      effect:0});
     score=Math.max(3,Math.min(97,Math.round(score)));
     var band = score>=65 ? "ai" : (score<=35 ? "real" : "unsure");
     var strength = Math.abs(score-50)>=32 ? "Strong" : (Math.abs(score-50)>=16 ? "Moderate" : "Weak");
@@ -786,7 +843,7 @@
   function renderReport(record){
     var r=record.result, band=r.band, t=BAND_TEXT[band];
     var evHtml=r.evidence.map(function(e){
-      var eff = e.effect>0 ? "+"+e.effect : (e.effect<0 ? String(e.effect) : "±0");
+      var eff = e.effectLabel || (e.effect>0 ? "+"+e.effect : (e.effect<0 ? String(e.effect) : "±0"));
       return '<div class="ev-row"><span class="ev-ic '+e.kind+'">'+evIcon(e.kind)+'</span>'
         +'<div class="ev-body"><b>'+esc(e.title)+'</b><p>'+esc(e.detail)+'</p></div>'
         +'<span class="ev-effect '+e.kind+'">'+eff+'</span></div>';
@@ -902,7 +959,7 @@
   });
 
   /* ---------------- scan flow ---------------- */
-  var STEPS=["Reading file structure","Checking Content Credentials (C2PA)","Parsing camera & software metadata","Analysing pixel noise patterns","Scoring the evidence"];
+  var STEPS=["Reading file structure","Checking Content Credentials (C2PA)","Parsing camera & software metadata","Running the ML detection model","Scoring the evidence"];
 
   async function runScan(produceInfo){
     clearError();
@@ -1029,7 +1086,9 @@
       thumb=frame.canvas.toDataURL("image/jpeg",0.85);
     }
 
+    var backend=isImage ? await scanWithBackend(file) : null;
     return {
+      backend:backend,
       name:file.name, type:file.type, size:file.size,
       width:width, height:height, duration:duration,
       meta:meta, pngTexts:png.texts, pixels:pixels, thumb:thumb,
