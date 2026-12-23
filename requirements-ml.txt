@@ -1,0 +1,7 @@
+# Optional ML detector dependencies (CPU). Install in addition to
+# requirements.txt to enable the real AI-vs-real model:
+#   pip install -r requirements-ml.txt
+# Without these, the API still runs and honestly reports no ML score.
+onnxruntime>=1.17,<2
+numpy>=1.26,<3
+huggingface-hub>=0.24,<3
