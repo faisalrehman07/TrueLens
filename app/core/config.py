@@ -52,6 +52,17 @@ class Settings(BaseSettings):
 
     log_level: str = "INFO"
 
+    # ML detector (ONNX, CPU by default). Requires requirements-ml.txt.
+    # The model downloads from Hugging Face on first scan and is cached
+    # under ml_cache_dir. Set ml_enabled=false to run heuristics only.
+    ml_enabled: bool = True
+    ml_model_id: str = "empiriolabsai/ai-image-detector"
+    ml_model_file: str = "onnx/model_quantized.onnx"
+    ml_model_revision: str = "d60fa17e286aaddf4e51fb1eeb82db2ecdf8f0ce"
+    ml_cache_dir: str = "./storage/model-cache"
+    ml_device: str = "cpu"  # cpu | cuda (needs onnxruntime-gpu)
+    ml_local_path: str | None = None  # optional local .onnx override
+
     @property
     def cors_origin_list(self) -> list[str]:
         if self.cors_origins.strip() == "*":
