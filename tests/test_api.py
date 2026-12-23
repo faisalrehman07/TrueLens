@@ -32,7 +32,7 @@ def test_health(client):
     body = response.json()
     assert body["status"] == "ok"
     assert body["queue_mode"] == "inline"
-    # The ML classifier is a stub in the skeleton: it must say so honestly.
+    # ML is disabled in tests (conftest): health must say so honestly.
     assert body["ml_classifier_configured"] is False
 
 
@@ -54,7 +54,7 @@ def test_upload_image_scan_flow(client):
     assert "exif_camera" in evidence_names
     assert "pixel_noise" in evidence_names
 
-    # ML stub must not fake a score.
+    # Disabled ML must not fake a score.
     ml = next(item for item in body["evidence"] if item["name"] == "ml_classifier")
     assert ml["score"] is None
     assert ml["weight"] == 0.0
