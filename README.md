@@ -1,0 +1,218 @@
+# TrueLens
+
+TrueLens checks whether a photo or video is likely to be AI-generated and
+explains the evidence behind the result. This repository contains the
+web frontend (`index.html`, served by GitHub Pages) and the backend API:
+upload handling, forensic signal extraction, score fusion, persistence,
+background workers, and deployment configuration.
+
+Live site: <https://faisalrehman07.github.io/TrueLens/>
+
+Open `index.html` in a browser to use the checker UI locally, or serve it
+with any static file server.
+
+> The result is a probability estimate from automated signals, not proof
+> of how media was created. Weak or mixed evidence returns
+> `inconclusive` rather than a forced answer.
+
+## Tech stack
+
+| Layer | Choice |
+| --- | --- |
+| API | FastAPI (Python 3.11+) |
+| Database | PostgreSQL in production, SQLite for zero-setup local dev |
+| Queue / workers | Redis + RQ (inline fallback for development) |
+| Storage | S3-compatible object storage (MinIO locally, S3/R2 in production) |
+| Image analysis | Pillow (metadata, EXIF, pixel-noise statistics) |
+| ML classifier | Interface + stub today; ONNX/PyTorch detector next |
+| Deployment | Docker, Docker Compose, GitHub Actions CI |
+
+## Quick start (Windows, no Docker)
+
+Open the project folder in VS Code, then in a terminal:
+
+```powershell
+cd truelens
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements-dev.txt
+uvicorn app.main:app --reload
+```
+
+> If PowerShell blocks the activation script, run
+> `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, or use
+> Command Prompt with `.venv\Scripts\activate.bat`.
+
+Then open:
+
+- API docs: <http://localhost:8000/docs>
+- Health check: <http://localhost:8000/health>
+
+SQLite and local file storage are used by default, so no other services
+are needed for development. Copy `.env.example` to `.env` to change
+settings.
+
+## Quick start (Docker Compose)
+
+Runs the API, worker, PostgreSQL, Redis, and MinIO together:
+
+```bash
+docker compose up --build
+```
+
+- API docs: <http://localhost:8000/docs>
+- MinIO console: <http://localhost:9001> (`minioadmin` / `minioadmin`)
+
+## API examples
+
+Upload an image for analysis (curl):
+
+```bash
+curl -X POST http://localhost:8000/v1/scans \
+  -F "file=@photo.jpg"
+```
+
+PowerShell equivalent:
+
+```powershell
+curl.exe -X POST http://localhost:8000/v1/scans -F "file=@photo.jpg"
+```
+
+Other endpoints:
+
+```bash
+curl http://localhost:8000/health
+curl http://localhost:8000/v1/scans
+curl http://localhost:8000/v1/scans/<scan_id>
+curl http://localhost:8000/v1/scans/<scan_id>/report
+curl -X POST http://localhost:8000/v1/scans/<scan_id>/feedback \
+  -H "Content-Type: application/json" \
+  -d '{"is_correct": false, "comment": "This was my own photo."}'
+```
+
+Example response (trimmed):
+
+```json
+{
+  "id": "9b1d...",
+  "status": "completed",
+  "verdict": "inconclusive",
+  "ai_probability": 0.54,
+  "summary": "Evidence is mixed or too weak for a confident judgement (54% AI likelihood).",
+  "media_asset": {
+    "original_filename": "photo.jpg",
+    "media_kind": "image",
+    "sha256": "…",
+    "width": 4032,
+    "height": 3024
+  },
+  "evidence": [
+    {
+      "name": "exif_camera",
+      "category": "metadata",
+      "score": 0.18,
+      "weight": 2.0,
+      "direction": "supports_real",
+      "detail": "EXIF camera metadata present (Apple iPhone 15)."
+    }
+  ]
+}
+```
+
+Supported uploads: JPEG, PNG, GIF, WebP images and MP4, MOV, WebM videos
+(validated by magic bytes, not by filename). Default size limit: 20 MB.
+
+## How a scan works
+
+1. The API validates the file (magic bytes + size), hashes it (SHA-256),
+   and stores it privately.
+2. A scan job runs inline in development, or via Redis/RQ workers in
+   production.
+3. Signal extractors run: Content Credentials (C2PA) markers, generator
+   fingerprints, EXIF camera/software metadata, dimensions, and a
+   pixel-noise statistic. GPS values are never read into reports — only
+   whether GPS data exists.
+4. The fusion engine combines weighted signals into one probability and a
+   verdict: `likely_ai`, `inconclusive`, or `likely_real`. Weak evidence
+   is pulled toward 50% so the system admits uncertainty.
+5. The result, evidence, and audit trail are persisted; users can fetch a
+   JSON report and submit feedback.
+
+## Project structure
+
+```text
+truelens/
+├── app/
+│   ├── main.py               # FastAPI app, middleware, lifespan
+│   ├── api/
+│   │   ├── deps.py           # API-key auth dependency
+│   │   └── routes/           # health + scans endpoints
+│   ├── core/                 # config, logging, security, rate limiting
+│   ├── db/                   # SQLAlchemy models + session
+│   ├── schemas/              # Pydantic request/response models
+│   ├── services/
+│   │   ├── analysis.py       # validation + forensic signals
+│   │   ├── fusion.py         # weighted score fusion
+│   │   ├── ml.py             # ML classifier interface (stub)
+│   │   ├── queue.py          # inline / Redis-RQ queue abstraction
+│   │   ├── scans.py          # scan lifecycle
+│   │   └── storage.py        # local / S3 storage abstraction
+│   └── workers/              # RQ worker entry point + tasks
+├── tests/                    # pytest + FastAPI TestClient
+├── docker-compose.yml        # api, worker, postgres, redis, minio
+├── Dockerfile
+├── requirements.txt
+└── .github/workflows/ci.yml
+```
+
+## Configuration
+
+All settings come from environment variables (see `.env.example`):
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `DATABASE_URL` | `sqlite:///./truelens.db` | SQLAlchemy database URL |
+| `QUEUE_MODE` | `inline` | `inline` (dev) or `rq` (Redis workers) |
+| `REDIS_URL` | `redis://localhost:6379/0` | Redis connection |
+| `STORAGE_BACKEND` | `local` | `local` disk or `s3` object storage |
+| `MAX_UPLOAD_MB` | `20` | Upload size limit |
+| `API_KEY_REQUIRED` | `false` | Require `X-API-Key` header when true |
+| `CORS_ORIGINS` | `*` | Comma-separated allowed origins |
+| `RATE_LIMIT_PER_MINUTE` | `60` | Per-IP request limit |
+
+## Tests
+
+```bash
+pytest -q
+```
+
+Tests cover the health endpoint, the full upload → analysis → report flow,
+magic-byte rejection of invalid/renamed files, AI-marker detection,
+history, feedback, and 404 handling. They run against an isolated SQLite
+database and temporary storage.
+
+## Authentication
+
+The skeleton uses API keys: keys are generated with
+`app.core.security.generate_api_key()`, stored only as SHA-256 hashes in
+the `api_keys` table, and sent by clients as the `X-API-Key` header.
+Set `API_KEY_REQUIRED=true` in production. Full user accounts
+(OAuth/password) plug into the existing `users` model later.
+
+## Next steps
+
+1. **ML classifier** — integrate a pretrained detector (e.g. a
+   UnivFD/CLIP-based model exported to ONNX) behind
+   `app/services/ml.py`, benchmark it on GenImage/AIGCDetectBenchmark
+   plus compressed/screenshot test sets, calibrate probabilities, and
+   record each release in `model_versions`.
+2. **Full C2PA verification** — parse and cryptographically verify
+   Content Credentials manifests instead of marker scanning.
+3. **Video analysis** — extract frames with FFmpeg and aggregate
+   per-frame scores.
+4. **Accounts & billing** — OAuth login, per-user quotas, API-key
+   management UI.
+5. **Production hardening** — Alembic migrations, Redis-backed rate
+   limiting, upload expiry cleanup job, metrics/tracing, and managed
+   PostgreSQL/Redis/object storage.
