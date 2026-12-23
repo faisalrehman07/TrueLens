@@ -2,9 +2,8 @@
 
 Signals produced here are deliberately transparent and explainable:
 provenance markers, metadata, generator fingerprints, and a basic
-pixel-noise statistic. The ML classifier is a separate interface
-(see app/services/ml.py) and contributes no score until a real
-model is integrated.
+pixel-noise statistic, plus the ML detector score from
+app/services/ml.py (the dominant signal when available).
 """
 
 import io
@@ -339,15 +338,16 @@ def _ml_signal(data: bytes, content_type: str) -> Signal:
             score=None,
             weight=0.0,
             direction="neutral",
-            detail="ML classifier is not configured yet, so it contributed "
-            "no score. Verdict is based on provenance/metadata/pixel signals.",
+            detail="ML detector produced no score for this media (disabled, "
+            "unavailable, or unsupported type), so the verdict is based "
+            "only on provenance/metadata/pixel signals, which are weaker.",
             data={"configured": classifier.configured},
         )
     return Signal(
         name="ml_classifier",
         category="ml_model",
         score=prediction.ai_probability,
-        weight=3.0,
+        weight=6.0,
         direction="supports_ai" if prediction.ai_probability >= 0.5 else "supports_real",
         detail=prediction.detail
         or f"{prediction.model_name} {prediction.model_version} scored this media.",
@@ -355,6 +355,7 @@ def _ml_signal(data: bytes, content_type: str) -> Signal:
             "configured": True,
             "model_name": prediction.model_name,
             "model_version": prediction.model_version,
+            "labels": prediction.labels,
         },
     )
 
