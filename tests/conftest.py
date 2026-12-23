@@ -14,6 +14,8 @@ os.environ.setdefault("STORAGE_BACKEND", "local")
 os.environ.setdefault("QUEUE_MODE", "inline")
 os.environ.setdefault("API_KEY_REQUIRED", "false")
 os.environ.setdefault("RATE_LIMIT_PER_MINUTE", "1000")
+# Deterministic tests: no model download in the API test suite.
+os.environ.setdefault("ML_ENABLED", "false")
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
