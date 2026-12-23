@@ -1,0 +1,1209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>TrueLens — AI-Generated Media Checker</title>
+<meta name="description" content="Upload a photo or video and TrueLens estimates whether it is AI-generated, with the evidence behind the score." />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+  body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+</style>
+<style>
+  :root{
+    --bg:#05080f;
+    --panel:rgba(13,20,34,.72);
+    --panel-solid:#0b1220;
+    --panel2:rgba(18,28,46,.66);
+    --ink:#eaf2fb;
+    --muted:#9db1c7;
+    --faint:#64798f;
+    --line:rgba(120,160,205,.16);
+    --line2:rgba(120,180,225,.32);
+    --accent:#22d3ee;
+    --accent-ink:#03222b;
+    --accent-soft:rgba(34,211,238,.12);
+    --violet:#818cf8;
+    --ai:#fb923c;    --ai-soft:rgba(251,146,60,.13);
+    --real:#34d399;  --real-soft:rgba(52,211,153,.12);
+    --unsure:#fbbf24;--unsure-soft:rgba(251,191,36,.12);
+    --radius:18px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  @media (prefers-reduced-motion: reduce){
+    html{scroll-behavior:auto}
+    *,*::before,*::after{animation:none!important;transition:none!important}
+  }
+  body{
+    margin:0;color:var(--ink);
+    font-family:"Sora",system-ui,sans-serif;line-height:1.55;
+    -webkit-font-smoothing:antialiased;
+    background:
+      radial-gradient(900px 480px at 82% -120px, rgba(34,211,238,.13), transparent 62%),
+      radial-gradient(760px 460px at -140px 340px, rgba(129,140,248,.10), transparent 62%),
+      var(--bg);
+    min-height:100vh;
+  }
+  /* fine grid backdrop, fading down the page */
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background:
+      linear-gradient(rgba(110,160,215,.055) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(110,160,215,.055) 1px, transparent 1px);
+    background-size:54px 54px;
+    -webkit-mask-image:linear-gradient(to bottom, black 0, transparent 78%);
+            mask-image:linear-gradient(to bottom, black 0, transparent 78%);
+  }
+  .mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+  a{color:var(--accent)}
+  .wrap{max-width:1160px;margin:0 auto;padding:0 20px;position:relative;z-index:1}
+
+  /* ---------- top bar ---------- */
+  header.top{position:sticky;top:0;z-index:40;background:rgba(5,8,15,.78);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+  .top-in{display:flex;align-items:center;gap:16px;padding:13px 0}
+  .brand{display:flex;align-items:center;gap:11px;font-weight:800;font-size:1.14rem;letter-spacing:-.02em;color:var(--ink);text-decoration:none;padding:4px 0}
+  .brand .mark{flex:none;display:grid;place-items:center}
+  .brand em{font-style:normal;color:var(--accent)}
+  .status{display:inline-flex;align-items:center;gap:7px;font-family:"JetBrains Mono",monospace;font-size:.7rem;font-weight:500;letter-spacing:.06em;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:5px 11px;background:var(--panel2)}
+  .status i{width:7px;height:7px;border-radius:50%;background:var(--real);box-shadow:0 0 8px var(--real);animation:pulse 2.4s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  nav.topnav{margin-left:auto;display:flex;gap:2px}
+  nav.topnav a{color:var(--muted);text-decoration:none;font-weight:600;font-size:.92rem;padding:9px 13px;border-radius:10px;white-space:nowrap;transition:color .15s,background .15s}
+  nav.topnav a:hover{color:var(--ink);background:var(--panel2)}
+  @media (max-width:680px){
+    .status{display:none}
+    nav.topnav a{padding:9px 7px;font-size:.84rem}
+  }
+
+  /* ---------- hero ---------- */
+  .hero{padding:58px 0 34px;text-align:center}
+  .hero h1{font-size:clamp(2.35rem,6.4vw,4.3rem);line-height:1.04;letter-spacing:-.032em;font-weight:800;margin:0 auto 18px;max-width:17ch}
+  .hero h1 .grad{background:linear-gradient(92deg,var(--accent),var(--violet));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero p.lede{font-size:clamp(1rem,2.2vw,1.18rem);color:var(--muted);max-width:60ch;margin:0 auto 26px}
+  .hero p.lede strong{color:var(--ink);font-weight:600}
+  .hero-chips{display:flex;flex-wrap:wrap;gap:9px;justify-content:center}
+  .chip{display:inline-flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:7px 15px;font-size:.87rem;font-weight:600;color:var(--muted)}
+  .chip svg{color:var(--accent);flex:none}
+
+  /* ---------- checker console ---------- */
+  .checker{
+    position:relative;background:var(--panel);border:1px solid var(--line);
+    border-radius:26px;padding:30px;margin:16px 0 12px;
+    backdrop-filter:blur(16px);
+    box-shadow:0 30px 80px rgba(0,0,0,.5), inset 0 1px 0 rgba(180,220,255,.07);
+  }
+  @media (max-width:640px){ .checker{padding:20px 15px;border-radius:20px} }
+  .corner{position:absolute;width:22px;height:22px;border:2px solid var(--accent);opacity:.75;pointer-events:none}
+  .corner.tl{top:-2px;left:-2px;border-right:0;border-bottom:0;border-top-left-radius:24px}
+  .corner.tr{top:-2px;right:-2px;border-left:0;border-bottom:0;border-top-right-radius:24px}
+  .corner.bl{bottom:-2px;left:-2px;border-right:0;border-top:0;border-bottom-left-radius:24px}
+  .corner.br{bottom:-2px;right:-2px;border-left:0;border-top:0;border-bottom-right-radius:24px}
+  .checker-grid{display:grid;grid-template-columns:1fr 1fr;gap:30px}
+  @media (max-width:880px){ .checker-grid{grid-template-columns:1fr;gap:24px} }
+  .panel-label{font-family:"JetBrains Mono",monospace;font-size:.7rem;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--faint);margin:0 0 14px;display:flex;align-items:center;gap:10px}
+  .panel-label::after{content:"";flex:1;height:1px;background:var(--line)}
+  .panel-label b{color:var(--accent);font-weight:600}
+
+  .dropzone{
+    border:1.5px dashed var(--line2);border-radius:var(--radius);
+    background:linear-gradient(180deg, rgba(34,211,238,.045), rgba(129,140,248,.03));
+    padding:40px 22px 34px;text-align:center;cursor:pointer;
+    transition:border-color .15s, background .15s;
+  }
+  .dropzone:hover,.dropzone:focus-visible{border-color:var(--accent);outline:none}
+  .dropzone.drag{border-color:var(--accent);background:var(--accent-soft)}
+  .dz-icon{position:relative;width:76px;height:76px;margin:0 auto 18px;display:grid;place-items:center;color:var(--accent)}
+  .dz-icon .ring{position:absolute;inset:0;border-radius:50%;border:1.5px dashed rgba(34,211,238,.5);animation:spin 16s linear infinite}
+  .dz-icon .ring2{position:absolute;inset:9px;border-radius:50%;border:1px solid rgba(129,140,248,.4)}
+  .dz-icon .core{width:44px;height:44px;border-radius:50%;background:var(--accent-soft);display:grid;place-items:center}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .dropzone h2{margin:0 0 7px;font-size:1.32rem;letter-spacing:-.015em;font-weight:700}
+  .dropzone p{margin:0 auto;color:var(--muted);max-width:40ch;font-size:.95rem}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid transparent;border-radius:12px;padding:12px 22px;font:inherit;font-weight:700;font-size:.97rem;cursor:pointer;text-decoration:none;transition:transform .12s, filter .12s, background .12s, border-color .12s}
+  .btn:hover{filter:brightness(1.08);transform:translateY(-1px)}
+  .btn-primary{background:linear-gradient(92deg,var(--accent),#38bdf8);color:var(--accent-ink)}
+  .btn-ghost{background:transparent;border-color:var(--line2);color:var(--ink)}
+  .btn-ghost:hover{background:var(--panel2);filter:none}
+  .btn-sm{padding:9px 16px;font-size:.88rem;border-radius:10px}
+  .dz-actions{margin-top:20px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  .dz-note{margin-top:18px;font-size:.83rem;color:var(--faint)}
+  .dz-note .mono{font-size:.76rem;letter-spacing:.04em}
+
+  .demo-row{margin-top:20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .demo-row p{margin:0;font-size:.88rem;color:var(--muted);font-weight:600}
+  .demo-btns{display:flex;flex-wrap:wrap;gap:8px}
+  .demo-btn{border:1px solid var(--line2);background:var(--panel2);color:var(--ink);border-radius:999px;padding:8px 16px;font:inherit;font-size:.88rem;font-weight:600;cursor:pointer;min-height:2.5rem;transition:border-color .15s,color .15s}
+  .demo-btn:hover{border-color:var(--accent);color:var(--accent)}
+
+  /* preview */
+  .preview{display:none}
+  .preview.on{display:block}
+  .preview-frame{position:relative;border-radius:var(--radius);overflow:hidden;background:#04070d;border:1px solid var(--line2);aspect-ratio:4/3;display:grid;place-items:center}
+  .preview-frame img,.preview-frame video{width:100%;height:100%;object-fit:contain;display:block}
+  .scanline{position:absolute;left:0;right:0;height:70px;top:-70px;background:linear-gradient(to bottom,transparent,rgba(34,211,238,.28),transparent);border-bottom:2px solid var(--accent);box-shadow:0 2px 18px rgba(34,211,238,.55);opacity:0;pointer-events:none}
+  .scanning .scanline{opacity:1;animation:scan 1.5s ease-in-out infinite}
+  @keyframes scan{0%{top:-70px}55%{top:100%}100%{top:-70px}}
+  .view-tabs{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
+  .view-tab{border:1px solid var(--line);background:var(--panel2);color:var(--muted);border-radius:9px;padding:8px 14px;font:inherit;font-size:.85rem;font-weight:600;cursor:pointer;min-height:2.4rem;transition:color .15s,border-color .15s,background .15s}
+  .view-tab:hover{color:var(--ink)}
+  .view-tab[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);border-color:rgba(34,211,238,.45)}
+  .file-meta{margin-top:14px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--panel2)}
+  .file-meta table{width:100%;border-collapse:collapse;font-size:.88rem}
+  .file-meta th{text-align:left;color:var(--faint);font-weight:600;padding:8px 14px;width:36%;vertical-align:top;font-family:"JetBrains Mono",monospace;font-size:.74rem;letter-spacing:.08em;text-transform:uppercase}
+  .file-meta td{padding:8px 14px;word-break:break-all;color:var(--ink)}
+  .file-meta tr+tr th,.file-meta tr+tr td{border-top:1px solid var(--line)}
+
+  /* report side */
+  .report-empty{border:1px solid var(--line);border-radius:var(--radius);background:var(--panel2);padding:26px;height:100%}
+  .report-empty h3{margin:0 0 18px;font-size:1.1rem;font-weight:700}
+  .check-list{list-style:none;margin:0;padding:0;display:grid;gap:17px}
+  .check-list li{display:flex;gap:14px;align-items:flex-start}
+  .check-list .n{flex:none;width:30px;height:30px;border-radius:9px;background:var(--accent-soft);border:1px solid rgba(34,211,238,.3);color:var(--accent);font-family:"JetBrains Mono",monospace;font-size:.76rem;font-weight:600;display:grid;place-items:center;margin-top:1px}
+  .check-list b{display:block;font-size:.97rem;font-weight:600}
+  .check-list span{color:var(--muted);font-size:.9rem}
+  .note{margin-top:20px;padding:14px 16px;border-radius:12px;background:rgba(251,191,36,.07);border:1px solid rgba(251,191,36,.28);color:var(--muted);font-size:.89rem}
+  .note b{color:var(--unsure)}
+
+  .scan-steps{display:none;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel2);padding:26px;height:100%}
+  .scan-steps.on{display:block}
+  .scan-steps h3{margin:0 0 16px;font-size:1.1rem;font-weight:700}
+  .step{display:flex;align-items:center;gap:12px;padding:9px 0;color:var(--faint);font-weight:600;font-size:.96rem;transition:color .2s}
+  .step .box{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--line2);display:grid;place-items:center;font-size:.72rem;color:var(--accent-ink)}
+  .step.active{color:var(--ink)}
+  .step.active .box{border-color:var(--accent);border-top-color:transparent;animation:spin .7s linear infinite}
+  .step.done{color:var(--muted)}
+  .step.done .box{background:var(--accent);border-color:var(--accent);animation:none}
+  .progress{height:6px;border-radius:99px;background:rgba(120,160,205,.16);overflow:hidden;margin-top:20px}
+  .progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--violet));border-radius:99px;transition:width .35s ease}
+
+  .report{display:none}
+  .report.on{display:block;animation:rise .45s ease both}
+  @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  .verdict{display:flex;gap:24px;align-items:center;border:1px solid var(--line);border-radius:var(--radius);padding:24px;background:var(--panel2);flex-wrap:wrap}
+  .gauge{flex:none;width:172px;position:relative}
+  .gauge svg{width:100%;height:auto;display:block}
+  .gauge .score{font-size:2.05rem;font-weight:800;letter-spacing:-.03em;text-anchor:middle;fill:var(--ink);font-family:"Sora",sans-serif}
+  .gauge .score-sub{font-size:.58rem;font-family:"JetBrains Mono",monospace;letter-spacing:.14em;text-anchor:middle;fill:var(--faint)}
+  .verdict-text{flex:1;min-width:215px}
+  .verdict-tag{display:inline-block;font-family:"JetBrains Mono",monospace;font-size:.68rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;padding:5px 12px;border-radius:999px;margin-bottom:11px;border:1px solid}
+  .verdict-tag.ai{background:var(--ai-soft);color:var(--ai);border-color:rgba(251,146,60,.4)}
+  .verdict-tag.real{background:var(--real-soft);color:var(--real);border-color:rgba(52,211,153,.4)}
+  .verdict-tag.unsure{background:var(--unsure-soft);color:var(--unsure);border-color:rgba(251,191,36,.4)}
+  .verdict-text h3{margin:0 0 8px;font-size:1.48rem;letter-spacing:-.02em;line-height:1.15;font-weight:700}
+  .verdict-text p{margin:0;color:var(--muted);font-size:.94rem}
+  .verdict-stats{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}
+  .vstat{border:1px solid var(--line);background:rgba(5,8,15,.45);border-radius:10px;padding:6px 12px;font-size:.83rem;font-weight:600}
+  .vstat span{color:var(--faint);font-weight:500}
+
+  .evidence{margin-top:22px}
+  .evidence h4{margin:0 0 12px;font-size:1rem;font-weight:700}
+  .ev-row{display:flex;gap:13px;align-items:flex-start;padding:13px 15px;border:1px solid var(--line);border-radius:13px;margin-bottom:8px;background:rgba(10,16,28,.55)}
+  .ev-ic{flex:none;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;margin-top:1px}
+  .ev-ic.ai{background:var(--ai-soft);color:var(--ai)}
+  .ev-ic.real{background:var(--real-soft);color:var(--real)}
+  .ev-ic.neutral{background:var(--panel2);color:var(--faint);border:1px solid var(--line)}
+  .ev-body{flex:1;min-width:0}
+  .ev-body b{font-size:.95rem;font-weight:600}
+  .ev-body p{margin:2px 0 0;color:var(--muted);font-size:.88rem;word-break:break-word}
+  .ev-effect{flex:none;font-family:"JetBrains Mono",monospace;font-size:.78rem;font-weight:600;padding:4px 9px;border-radius:8px;margin-top:2px}
+  .ev-effect.ai{background:var(--ai-soft);color:var(--ai)}
+  .ev-effect.real{background:var(--real-soft);color:var(--real)}
+  .ev-effect.neutral{background:var(--panel2);color:var(--faint)}
+  .report-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:18px}
+  .toast{margin-top:12px;font-size:.88rem;font-weight:600;color:var(--accent);min-height:1.3em;word-break:break-word}
+
+  .history{display:none;margin-top:24px;border-top:1px solid var(--line);padding-top:20px}
+  .history.on{display:block}
+  .history h4{margin:0 0 12px;font-size:.95rem;font-weight:700}
+  .history-list{display:flex;gap:10px;flex-wrap:wrap}
+  .hist-item{display:flex;align-items:center;gap:11px;border:1px solid var(--line);background:var(--panel2);border-radius:13px;padding:8px 15px 8px 8px;cursor:pointer;font:inherit;text-align:left;color:var(--ink);min-height:3.2rem;transition:border-color .15s}
+  .hist-item:hover{border-color:var(--accent)}
+  .hist-item img{width:38px;height:38px;object-fit:cover;border-radius:8px;background:#04070d}
+  .hist-item .hn{font-weight:700;font-size:.88rem;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+  .hist-item .hs{font-size:.79rem;font-family:"JetBrains Mono",monospace}
+  .hist-item .hs.ai{color:var(--ai)} .hist-item .hs.real{color:var(--real)} .hist-item .hs.unsure{color:var(--unsure)}
+
+  .error{display:none;margin-top:16px;padding:13px 16px;border-radius:12px;background:var(--ai-soft);border:1px solid rgba(251,146,60,.4);font-size:.92rem;color:#ffd9bd}
+  .error.on{display:block}
+
+  /* ---------- sections ---------- */
+  section.block{padding:64px 0 6px}
+  .sec-head{max-width:68ch;margin-bottom:30px}
+  .sec-head h2{font-size:clamp(1.7rem,4vw,2.4rem);letter-spacing:-.025em;margin:0 0 10px;line-height:1.1;font-weight:800}
+  .sec-head p{color:var(--muted);margin:0;font-size:1.02rem}
+
+  .signals{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  @media (max-width:860px){ .signals{grid-template-columns:1fr} }
+  .signal{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:26px;position:relative;overflow:hidden;transition:border-color .18s, transform .18s}
+  .signal:hover{border-color:var(--line2);transform:translateY(-2px)}
+  .signal .num{position:absolute;top:14px;right:20px;font-family:"JetBrains Mono",monospace;font-size:.78rem;font-weight:600;color:var(--faint);letter-spacing:.1em}
+  .signal .lic{width:48px;height:48px;border-radius:14px;background:var(--accent-soft);border:1px solid rgba(34,211,238,.28);color:var(--accent);display:grid;place-items:center;margin-bottom:16px}
+  .signal h3{margin:0 0 8px;font-size:1.08rem;font-weight:700}
+  .signal p{margin:0;color:var(--muted);font-size:.93rem}
+
+  /* result scale */
+  .scale{margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:26px}
+  .scale h3{margin:0 0 6px;font-size:1.08rem;font-weight:700}
+  .scale>p{margin:0 0 20px;color:var(--muted);font-size:.93rem;max-width:66ch}
+  .scale-bar{height:12px;border-radius:99px;background:linear-gradient(90deg,var(--real) 0 35%,var(--unsure) 50%,var(--ai) 65% 100%);position:relative}
+  .scale-labels{display:grid;grid-template-columns:35fr 30fr 35fr;gap:12px;margin-top:14px}
+  .scale-labels div{font-size:.88rem}
+  .scale-labels b{display:block;font-size:.94rem}
+  .scale-labels span{color:var(--faint);font-family:"JetBrains Mono",monospace;font-size:.76rem}
+  .scale-labels .mid{text-align:center}
+  .scale-labels .end{text-align:right}
+  .sl-real b{color:var(--real)} .sl-unsure b{color:var(--unsure)} .sl-ai b{color:var(--ai)}
+  @media (max-width:560px){
+    .scale-labels{grid-template-columns:1fr;gap:10px}
+    .scale-labels .mid,.scale-labels .end{text-align:left}
+  }
+
+  /* faq */
+  .faq{display:grid;gap:10px;max-width:840px}
+  .faq details{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px 20px}
+  .faq summary{cursor:pointer;font-weight:600;padding:14px 0;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:14px}
+  .faq summary::-webkit-details-marker{display:none}
+  .faq summary::after{content:"+";font-size:1.3rem;color:var(--accent);font-weight:500;flex:none}
+  .faq details[open] summary::after{content:"–"}
+  .faq details p{margin:0 0 16px;color:var(--muted);font-size:.95rem}
+
+  footer{margin-top:72px;border-top:1px solid var(--line);padding:28px 0 42px;color:var(--faint);font-size:.9rem;position:relative;z-index:1}
+  footer .wrap{display:flex;gap:14px;flex-wrap:wrap;justify-content:space-between;align-items:center}
+  footer b{color:var(--muted)}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="#checker" aria-label="TrueLens home">
+      <span class="mark" aria-hidden="true">
+        <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+          <circle cx="16" cy="16" r="13.5" stroke="#22d3ee" stroke-width="2.2" stroke-dasharray="4.5 3.4"/>
+          <circle cx="16" cy="16" r="7.5" stroke="#818cf8" stroke-width="2"/>
+          <circle cx="16" cy="16" r="2.6" fill="#22d3ee"/>
+        </svg>
+      </span>
+      <span>True<em>Lens</em></span>
+    </a>
+    <span class="status"><i aria-hidden="true"></i>ANALYSIS READY</span>
+    <nav class="topnav" aria-label="Sections">
+      <a href="#checker">Checker</a>
+      <a href="#how">How it works</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="wrap">
+    <h1>Real photo, or <span class="grad">AI-made?</span></h1>
+    <p class="lede">Drop in a photo or video and TrueLens inspects its provenance, camera metadata and pixel patterns — then tells you <strong>how likely it is to be AI-generated</strong>, with the evidence behind the score.</p>
+    <div class="hero-chips">
+      <span class="chip"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5z"/></svg>Result in seconds</span>
+      <span class="chip"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Evidence, not just a number</span>
+      <span class="chip"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Files stay on your device</span>
+    </div>
+  </div>
+</div>
+
+<main class="wrap">
+
+  <!-- ================= CHECKER ================= -->
+  <section class="checker" id="checker" aria-label="Media checker">
+    <span class="corner tl" aria-hidden="true"></span><span class="corner tr" aria-hidden="true"></span>
+    <span class="corner bl" aria-hidden="true"></span><span class="corner br" aria-hidden="true"></span>
+    <div class="checker-grid">
+
+      <div>
+        <p class="panel-label"><b>01</b> Your media</p>
+
+        <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Upload a photo or video to check">
+          <div class="dz-icon" aria-hidden="true">
+            <span class="ring"></span><span class="ring2"></span>
+            <span class="core">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5m0 0 4 4m-4-4L8 9"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+            </span>
+          </div>
+          <h2>Drop a photo or video here</h2>
+          <p>Or browse your files — you can also paste an image straight from your clipboard.</p>
+          <div class="dz-actions">
+            <button class="btn btn-primary" id="browseBtn" type="button">Choose a file</button>
+          </div>
+          <p class="dz-note"><span class="mono">JPG · PNG · WEBP · GIF · MP4 · MOV</span><br>Analysis runs entirely on your device. Your file is never uploaded.</p>
+          <input type="file" id="fileInput" accept="image/*,video/*" hidden>
+        </div>
+
+        <div class="demo-row" id="demoRow">
+          <p>Try a sample:</p>
+          <div class="demo-btns">
+            <button class="demo-btn" type="button" data-demo="ai">AI render</button>
+            <button class="demo-btn" type="button" data-demo="camera">Camera photo</button>
+            <button class="demo-btn" type="button" data-demo="screenshot">Screenshot</button>
+          </div>
+        </div>
+
+        <div class="preview" id="preview">
+          <div class="preview-frame" id="previewFrame">
+            <img id="previewImg" alt="Uploaded media preview">
+            <video id="previewVideo" controls playsinline style="display:none"></video>
+            <div class="scanline" aria-hidden="true"></div>
+          </div>
+          <div class="view-tabs" id="viewTabs" role="group" aria-label="Analysis views">
+            <button class="view-tab" type="button" data-view="original" aria-pressed="true">Original</button>
+            <button class="view-tab" type="button" data-view="noise" aria-pressed="false">Noise map</button>
+            <button class="view-tab" type="button" data-view="edges" aria-pressed="false">Edge map</button>
+          </div>
+          <div class="file-meta" id="fileMeta"></div>
+          <div class="dz-actions" style="justify-content:flex-start">
+            <button class="btn btn-ghost btn-sm" id="againBtn" type="button">Check another file</button>
+          </div>
+        </div>
+
+        <div class="error" id="errorBox" role="alert"></div>
+      </div>
+
+      <div>
+        <p class="panel-label"><b>02</b> Authenticity report</p>
+
+        <div class="report-empty" id="reportEmpty">
+          <h3>What gets checked</h3>
+          <ul class="check-list">
+            <li><span class="n">1</span><div><b>Content Credentials (C2PA)</b><span>A signed record of where the file came from and whether AI was used to make it.</span></div></li>
+            <li><span class="n">2</span><div><b>Metadata &amp; file forensics</b><span>Camera make and model, editing tools, generator fingerprints, dimensions and screenshot traces.</span></div></li>
+            <li><span class="n">3</span><div><b>Pixel &amp; noise analysis</b><span>The sensor-noise patterns, smoothness and colour statistics that real cameras leave behind.</span></div></li>
+          </ul>
+          <div class="note"><b>An honest score:</b> no detector can prove an image is real or fake. TrueLens weighs the signals it can see, shows its working, and says “inconclusive” when the evidence is thin.</div>
+        </div>
+
+        <div class="scan-steps" id="scanSteps" aria-live="polite">
+          <h3>Analysing your media…</h3>
+          <div id="stepList"></div>
+          <div class="progress"><i id="progressBar"></i></div>
+        </div>
+
+        <div class="report" id="report" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <div class="history" id="history">
+      <h4>Checked this session</h4>
+      <div class="history-list" id="historyList"></div>
+    </div>
+  </section>
+
+  <!-- ================= HOW ================= -->
+  <section class="block" id="how">
+    <div class="sec-head">
+      <h2>How TrueLens decides</h2>
+      <p>One signal alone is easy to fake or strip away. TrueLens combines three independent checks, so the verdict rests on the whole picture — not a single clue.</p>
+    </div>
+    <div class="signals">
+      <article class="signal">
+        <span class="num">01</span>
+        <div class="lic"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="m9 12 2 2 4-4"/></svg></div>
+        <h3>Provenance credentials</h3>
+        <p>Looks for C2PA Content Credentials — a tamper-evident record, signed at creation, that can declare outright whether AI generated the file.</p>
+      </article>
+      <article class="signal">
+        <span class="num">02</span>
+        <div class="lic"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 7l1.5-3h5L16 7"/></svg></div>
+        <h3>Metadata forensics</h3>
+        <p>Reads EXIF and file structure for camera make, model and lens, timestamps, editing software — and the fingerprints some AI generators leave behind.</p>
+      </article>
+      <article class="signal">
+        <span class="num">03</span>
+        <div class="lic"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></div>
+        <h3>Pixel &amp; noise analysis</h3>
+        <p>Measures sensor noise, gradient smoothness and colour saturation. AI renders are often suspiciously clean where a real sensor leaves grain.</p>
+      </article>
+    </div>
+
+    <div class="scale">
+      <h3>Reading your result</h3>
+      <p>Every check moves the score up or down, and each one is listed in your report. The final percentage is the estimated likelihood that the media is AI-generated.</p>
+      <div class="scale-bar" role="img" aria-label="Score scale: 0 to 35 percent likely camera-made, 36 to 64 inconclusive, 65 to 100 likely AI-generated"></div>
+      <div class="scale-labels">
+        <div class="sl-real"><b>Likely camera-made</b><span>0–35% AI likelihood</span></div>
+        <div class="sl-unsure mid"><b>Inconclusive</b><span>36–64% — evidence is thin or mixed</span></div>
+        <div class="sl-ai end"><b>Likely AI-generated</b><span>65–100% AI likelihood</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= FAQ ================= -->
+  <section class="block" id="faq">
+    <div class="sec-head">
+      <h2>Questions, answered straight</h2>
+    </div>
+    <div class="faq">
+      <details>
+        <summary>Can any tool prove an image is AI-generated?</summary>
+        <p>No — and be wary of any that claims to. Detection is probabilistic: new generators, compression, resizing and screenshots all weaken the signals, and real photos occasionally get flagged. That is why TrueLens reports a likelihood with its evidence, and says “inconclusive” rather than guessing.</p>
+      </details>
+      <details>
+        <summary>Why does a real photo sometimes score high?</summary>
+        <p>Social apps strip camera metadata, screenshots erase provenance, and heavy filters can make a photo look unnaturally smooth. Missing metadata is weak evidence, so it is weighted lightly — but combined with other signals it can still push a genuine image into “inconclusive”. Checking the original file, straight from the camera, gives the most reliable result.</p>
+      </details>
+      <details>
+        <summary>What should I do with an “inconclusive” result?</summary>
+        <p>Treat the media as unverified. Ask the source for the original file, look for the same image from a trusted outlet, and check whether the details in the scene hold up. An inconclusive score means the file itself cannot settle the question.</p>
+      </details>
+      <details>
+        <summary>Are my files uploaded or stored?</summary>
+        <p>No. The analysis runs entirely in your browser, on your device. Nothing you check is sent anywhere or kept after you close the tab.</p>
+      </details>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span><b>TrueLens</b> — AI-generated media checker</span>
+    <span>A probability with evidence. Never false certainty.</span>
+  </div>
+</footer>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var dropzone=$("dropzone"), fileInput=$("fileInput"), browseBtn=$("browseBtn"),
+      preview=$("preview"), previewImg=$("previewImg"), previewVideo=$("previewVideo"),
+      previewFrame=$("previewFrame"), fileMeta=$("fileMeta"), errorBox=$("errorBox"),
+      reportEmpty=$("reportEmpty"), scanSteps=$("scanSteps"), stepList=$("stepList"),
+      progressBar=$("progressBar"), reportEl=$("report"), historyEl=$("history"),
+      historyList=$("historyList"), viewTabs=$("viewTabs");
+
+  var history=[];        /* in-memory scan history for this session */
+  var currentViews={original:"",noise:"",edges:""};
+  var currentIsVideo=false;
+
+  var AI_KEYWORDS=["stable diffusion","stablediffusion","midjourney","dall-e","dall·e","dalle","openai","firefly","imagen","comfyui","automatic1111","novelai","leonardo.ai","ideogram","runway","sora","kling","pika labs","flux.1","trainedalgorithmicmedia","compositewithtrainedalgorithmicmedia","ai-generated","ai generated","synthid","generative ai"];
+  var EDITORS=["adobe photoshop","photoshop","lightroom","gimp","snapseed","picsart","canva","affinity","pixelmator"];
+  var AI_SIZES=[512,768,1024,1152,1280,1536,1792,2048];
+  var SCREENSHOT_SIZES=["1170x2532","1179x2556","1290x2796","1080x1920","1080x2400","1440x3120","750x1334","1242x2688","828x1792","1440x2560","1080x2340","1206x2622","1320x2868"];
+
+  /* ---------------- helpers ---------------- */
+  function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+  function fmtBytes(n){
+    if(n==null||isNaN(n)) return "—";
+    if(n<1024) return n+" B";
+    if(n<1024*1024) return (n/1024).toFixed(1)+" KB";
+    return (n/(1024*1024)).toFixed(2)+" MB";
+  }
+  function showError(msg){ errorBox.textContent=msg; errorBox.classList.add("on"); }
+  function clearError(){ errorBox.classList.remove("on"); errorBox.textContent=""; }
+  function delay(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
+
+  function bytesToLatin1(bytes){
+    var out="", chunk=32768;
+    for(var i=0;i<bytes.length;i+=chunk){
+      out+=String.fromCharCode.apply(null, bytes.subarray(i, Math.min(i+chunk, bytes.length)));
+    }
+    return out;
+  }
+
+  /* ---------------- metadata parsing ---------------- */
+  function parsePngText(bytes){
+    var texts={}, chunks=[];
+    if(bytes.length<8) return {texts:texts,chunks:chunks};
+    var dv=new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    var pos=8;
+    while(pos+12<=bytes.length){
+      var len=dv.getUint32(pos);
+      var type=bytesToLatin1(bytes.subarray(pos+4,pos+8));
+      chunks.push(type);
+      if((type==="tEXt"||type==="iTXt") && len>0 && pos+8+len<=bytes.length){
+        var data=bytesToLatin1(bytes.subarray(pos+8,pos+8+len));
+        var nul=data.indexOf("\0");
+        if(nul>0) texts[data.slice(0,nul)]=data.slice(nul+1).replace(/\0/g," ").slice(0,300);
+      }
+      if(type==="IEND") break;
+      pos+=12+len;
+      if(len>bytes.length) break;
+    }
+    return {texts:texts,chunks:chunks};
+  }
+
+  function parseExif(bytes){
+    var out={};
+    if(bytes.length<4 || bytes[0]!==0xFF || bytes[1]!==0xD8) return out;
+    var pos=2;
+    while(pos+4<=bytes.length){
+      if(bytes[pos]!==0xFF) break;
+      var marker=bytes[pos+1];
+      if(marker===0xDA) break; /* start of scan */
+      var segLen=(bytes[pos+2]<<8)|bytes[pos+3];
+      if(marker===0xE1 && segLen>8){
+        var head=bytesToLatin1(bytes.subarray(pos+4,pos+10));
+        if(head==="Exif\0\0"){
+          parseTiff(bytes, pos+10, out);
+        }
+      }
+      pos+=2+segLen;
+    }
+    return out;
+  }
+
+  function parseTiff(bytes, base, out){
+    if(base+8>bytes.length) return;
+    var little = bytes[base]===0x49 && bytes[base+1]===0x49;
+    var dv=new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    function u16(o){ return dv.getUint16(base+o, little); }
+    function u32(o){ return dv.getUint32(base+o, little); }
+    if(u16(2)!==42) return;
+    var tags={0x010F:"make",0x0110:"model",0x0131:"software",0x0132:"dateTime",0x013B:"artist",0x010E:"description",0x9003:"dateTimeOriginal",0xA434:"lens"};
+    var typeSize={1:1,2:1,3:2,4:4,5:8,7:1,9:4,10:8};
+    function readIFD(offset, depth){
+      if(depth>3 || offset+2>bytes.length-base) return;
+      var count=u16(offset);
+      for(var i=0;i<count;i++){
+        var e=offset+2+i*12;
+        if(e+12>bytes.length-base) break;
+        var tag=u16(e), type=u16(e+2), num=u32(e+4);
+        var size=(typeSize[type]||1)*num;
+        var valOff = size<=4 ? e+8 : u32(e+8);
+        if(tag===0x8769){ readIFD(u32(e+8), depth+1); continue; }
+        if(tags[tag] && type===2 && num>1 && num<400){
+          var s=bytesToLatin1(bytes.subarray(base+valOff, base+valOff+num-1)).trim();
+          if(s) out[tags[tag]]=s;
+        }
+      }
+    }
+    readIFD(u32(4), 0);
+  }
+
+  /* ---------------- pixel analysis ---------------- */
+  function analysePixels(imgSource, srcW, srcH){
+    var maxDim=384;
+    var scale=Math.min(1, maxDim/Math.max(srcW,srcH));
+    var w=Math.max(2,Math.round(srcW*scale)), h=Math.max(2,Math.round(srcH*scale));
+    var canvas=document.createElement("canvas"); canvas.width=w; canvas.height=h;
+    var ctx=canvas.getContext("2d",{willReadFrequently:true});
+    ctx.drawImage(imgSource,0,0,w,h);
+    var data=ctx.getImageData(0,0,w,h).data;
+    var gray=new Float32Array(w*h);
+    var satSum=0, n=w*h;
+    for(var i=0;i<n;i++){
+      var r=data[i*4],g=data[i*4+1],b=data[i*4+2];
+      gray[i]=0.299*r+0.587*g+0.114*b;
+      var mx=Math.max(r,g,b), mn=Math.min(r,g,b);
+      satSum += mx===0?0:(mx-mn)/mx;
+    }
+    var noiseSum=0, noiseCount=0, gradSum=0, flatCount=0, inner=0;
+    var noiseData=new Uint8ClampedArray(n*4), edgeData=new Uint8ClampedArray(n*4);
+    for(var y=1;y<h-1;y++){
+      for(var x=1;x<w-1;x++){
+        var idx=y*w+x;
+        var avg=(gray[idx-1]+gray[idx+1]+gray[idx-w]+gray[idx+w])/4;
+        var residual=Math.abs(gray[idx]-avg);
+        var gx=gray[idx+1]-gray[idx-1], gy=gray[idx+w]-gray[idx-w];
+        var grad=Math.sqrt(gx*gx+gy*gy);
+        gradSum+=grad; inner++;
+        if(grad<6){ noiseSum+=residual; noiseCount++; flatCount++; }
+        var nv=Math.min(255, residual*14);
+        noiseData[idx*4]=nv*0.35; noiseData[idx*4+1]=nv*0.85; noiseData[idx*4+2]=nv; noiseData[idx*4+3]=255;
+        var ev=Math.min(255, grad*2.2);
+        edgeData[idx*4]=ev; edgeData[idx*4+1]=ev*0.75; edgeData[idx*4+2]=ev*0.35; edgeData[idx*4+3]=255;
+      }
+    }
+    function toURL(buf){
+      var c=document.createElement("canvas"); c.width=w; c.height=h;
+      var cx=c.getContext("2d");
+      cx.fillStyle="#000"; cx.fillRect(0,0,w,h);
+      cx.putImageData(new ImageData(buf,w,h),0,0);
+      return c.toDataURL("image/png");
+    }
+    return {
+      noise: noiseCount? noiseSum/noiseCount : 0,
+      saturation: satSum/n,
+      meanGradient: inner? gradSum/inner : 0,
+      flatRatio: inner? flatCount/inner : 0,
+      noiseURL: toURL(noiseData),
+      edgeURL: toURL(edgeData)
+    };
+  }
+
+  /* ---------------- scoring ---------------- */
+  function buildReport(info){
+    var ev=[]; /* {kind:'ai'|'real'|'neutral', title, detail, effect} */
+    var score=50;
+    function add(kind,title,detail,effect){
+      ev.push({kind:kind,title:title,detail:detail,effect:effect});
+      score+=effect;
+    }
+    var meta=info.meta;
+    var dimKey=info.width+"x"+info.height;
+    var isScreenshot=SCREENSHOT_SIZES.indexOf(dimKey)>-1;
+
+    /* C2PA */
+    if(info.c2paAI){
+      add("ai","Content Credentials declare AI generation","A C2PA manifest marks this file as trained/algorithmic media — the strongest signal there is.",42);
+    } else if(info.c2pa){
+      add("neutral","Content Credentials present","A C2PA provenance manifest is embedded, and it does not declare AI generation.",-6);
+    } else if(isScreenshot){
+      add("neutral","No Content Credentials","Expected for a screenshot — capturing a screen strips any provenance record the original may have had.",0);
+    } else {
+      add("neutral","No Content Credentials","No C2PA provenance record found. Most files still lack one, so this alone proves nothing.",3);
+    }
+
+    /* AI generator fingerprint */
+    if(info.aiKeyword){
+      add("ai","Generator fingerprint in metadata","The file metadata mentions “"+info.aiKeyword+"”, a known AI generation tool or marker.",38);
+    }
+
+    /* Camera EXIF */
+    if(meta.make || meta.model){
+      var cam=[meta.make,meta.model].filter(Boolean).join(" ");
+      add("real","Camera metadata present","EXIF identifies the capture device as "+cam+(meta.dateTimeOriginal||meta.dateTime ? ", timestamped "+(meta.dateTimeOriginal||meta.dateTime) : "")+". AI tools rarely forge a full, consistent camera record.",-26);
+    } else if(!info.aiKeyword){
+      if(isScreenshot){
+        add("neutral","No camera metadata","Screenshots never carry camera EXIF, so its absence says nothing here.",0);
+      } else {
+        add("neutral","No camera metadata","No EXIF make/model found. Common after social-media uploads and screenshots — weak evidence on its own.",7);
+      }
+    }
+    if(meta.lens){
+      add("real","Lens data recorded","EXIF lens field: "+meta.lens+". A detail typical of genuine camera files.",-6);
+    }
+
+    /* Software */
+    if(meta.software && !info.aiKeyword){
+      var sw=meta.software.toLowerCase();
+      var isEditor=EDITORS.some(function(e){return sw.indexOf(e)>-1;});
+      if(isEditor){
+        add("neutral","Edited in "+meta.software,"The file passed through editing software. Editing is normal — but it also means the pixels are no longer exactly what a camera captured.",6);
+      } else {
+        add("neutral","Software tag: "+meta.software,"A software field is recorded in the metadata.",2);
+      }
+    }
+    if(info.pngTexts && Object.keys(info.pngTexts).length){
+      var keys=Object.keys(info.pngTexts).slice(0,4).join(", ");
+      add("neutral","PNG text chunks found","Embedded text fields: "+keys+". Generators and editors both write these — the contents matter more than their presence.",2);
+    }
+
+    /* Dimensions */
+    if(isScreenshot){
+      add("neutral","Screenshot-sized image","Dimensions "+dimKey+" match a phone screen. Screenshots strip provenance, so expect an uncertain result.",5);
+    } else if(AI_SIZES.indexOf(info.width)>-1 && info.width%64===0 && info.height%64===0){
+      add("ai","Generator-typical dimensions",dimKey+" aligns to the 64-pixel grid most image generators output on. Cameras rarely produce exactly this size.",9);
+    }
+
+    /* Pixel forensics */
+    var p=info.pixels;
+    if(p){
+      /* Screenshots and UI graphics are naturally flat and grain-free, so
+         pixel signals are down-weighted rather than counted at full strength. */
+      var pf=isScreenshot?0.3:1;
+      var pfNote=isScreenshot?" Down-weighted: screenshots are naturally flat and grain-free.":"";
+      if(p.noise<1.6){
+        add("ai","Unusually clean pixels","Sensor-noise level is "+p.noise.toFixed(2)+" in flat areas — far cleaner than a real camera sensor, and typical of AI renders or heavy smoothing."+pfNote,Math.round(10*pf));
+      } else if(p.noise>4.5){
+        add("real","Natural sensor noise","Noise level of "+p.noise.toFixed(2)+" in flat areas matches the grain a real camera sensor produces.",Math.round(-9*pf));
+      } else {
+        add("neutral","Noise level looks ordinary","Sensor-noise estimate of "+p.noise.toFixed(2)+" sits in the range both cameras and good generators produce.",0);
+      }
+      if(p.saturation>0.52){
+        add("ai","Oversaturated colour","Mean colour saturation is "+Math.round(p.saturation*100)+"%, higher than most unedited camera output."+pfNote,Math.round(5*pf));
+      }
+      if(p.flatRatio>0.62){
+        add("ai","Very smooth gradients",""+Math.round(p.flatRatio*100)+"% of the image is near-flat gradient — AI renders often lack the micro-texture of real scenes."+pfNote,Math.round(6*pf));
+      } else if(p.flatRatio<0.3){
+        add("real","Rich micro-texture","Only "+Math.round(p.flatRatio*100)+"% flat gradient; the fine detail pattern looks photographic.",Math.round(-5*pf));
+      }
+    }
+
+    if(info.isVideo){
+      add("neutral","Video frame sampled","The score is based on a frame extracted from the clip, together with the file's metadata.",0);
+    }
+    if(info.demo){
+      add("neutral","Sample image","One of the built-in samples, included so you can see how a report reads.",0);
+    }
+
+    score=Math.max(3,Math.min(97,Math.round(score)));
+    var band = score>=65 ? "ai" : (score<=35 ? "real" : "unsure");
+    var strength = Math.abs(score-50)>=32 ? "Strong" : (Math.abs(score-50)>=16 ? "Moderate" : "Weak");
+    return {score:score, band:band, strength:strength, evidence:ev};
+  }
+
+  /* ---------------- rendering ---------------- */
+  var BAND_TEXT={
+    ai:{tag:"Likely AI-generated", head:"This looks AI-generated",
+        body:"Several independent signals point to synthetic media. Treat it as AI-made unless the source can prove otherwise."},
+    real:{tag:"Likely camera-made", head:"This looks like a real capture",
+        body:"The signals line up with a genuine camera file. That is reassurance, not absolute proof — provenance can be forged."},
+    unsure:{tag:"Inconclusive", head:"Not enough signal to call it",
+        body:"The evidence is thin or conflicting — common for screenshots and social-media re-uploads. Ask for the original file before trusting it."}
+  };
+
+  function gaugeSVG(score, band){
+    var color = band==="ai" ? "var(--ai)" : band==="real" ? "var(--real)" : "var(--unsure)";
+    var r=74, c=2*Math.PI*r;
+    var filled=c*(score/100);
+    return '<svg viewBox="0 0 172 172" role="img" aria-label="AI likelihood '+score+' percent">'
+      +'<circle cx="86" cy="86" r="'+r+'" fill="none" stroke="rgba(120,160,205,.16)" stroke-width="11"/>'
+      +'<circle class="gauge-arc" cx="86" cy="86" r="'+r+'" fill="none" stroke="'+color+'" stroke-width="11" stroke-linecap="round"'
+      +' stroke-dasharray="'+c.toFixed(1)+'" stroke-dashoffset="'+c.toFixed(1)+'" data-target="'+(c-filled).toFixed(1)+'"'
+      +' transform="rotate(-90 86 86)" style="transition:stroke-dashoffset 1.1s cubic-bezier(.22,.8,.3,1);filter:drop-shadow(0 0 7px '+color+')"/>'
+      +'<text class="score" x="86" y="92" data-score="'+score+'">0%</text>'
+      +'<text class="score-sub" x="86" y="114">AI LIKELIHOOD</text></svg>';
+  }
+
+  function animateGauge(){
+    var arc=reportEl.querySelector(".gauge-arc");
+    var label=reportEl.querySelector(".gauge .score");
+    if(!arc || !label) return;
+    var target=parseInt(label.getAttribute("data-score"),10);
+    var reduced=window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    requestAnimationFrame(function(){
+      requestAnimationFrame(function(){ arc.style.strokeDashoffset=arc.getAttribute("data-target"); });
+    });
+    if(reduced){ label.textContent=target+"%"; return; }
+    var start=null;
+    function tick(ts){
+      if(!start) start=ts;
+      var t=Math.min(1,(ts-start)/1050);
+      var eased=1-Math.pow(1-t,3);
+      label.textContent=Math.round(target*eased)+"%";
+      if(t<1) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  function evIcon(kind){
+    if(kind==="ai") return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 8v5M12 16.5v.5"/><circle cx="12" cy="12" r="9.2"/></svg>';
+    if(kind==="real") return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5 10-11"/></svg>';
+    return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg>';
+  }
+
+  function renderReport(record){
+    var r=record.result, band=r.band, t=BAND_TEXT[band];
+    var evHtml=r.evidence.map(function(e){
+      var eff = e.effect>0 ? "+"+e.effect : (e.effect<0 ? String(e.effect) : "±0");
+      return '<div class="ev-row"><span class="ev-ic '+e.kind+'">'+evIcon(e.kind)+'</span>'
+        +'<div class="ev-body"><b>'+esc(e.title)+'</b><p>'+esc(e.detail)+'</p></div>'
+        +'<span class="ev-effect '+e.kind+'">'+eff+'</span></div>';
+    }).join("");
+
+    reportEl.innerHTML =
+      '<div class="verdict">'
+      +  '<div class="gauge">'+gaugeSVG(r.score,band)+'</div>'
+      +  '<div class="verdict-text">'
+      +    '<span class="verdict-tag '+band+'">'+t.tag+'</span>'
+      +    '<h3>'+t.head+'</h3><p>'+t.body+'</p>'
+      +    '<div class="verdict-stats">'
+      +      '<span class="vstat"><span>Evidence</span> '+r.strength+'</span>'
+      +      '<span class="vstat"><span>Signals</span> '+r.evidence.length+'</span>'
+      +      '<span class="vstat"><span>File</span> '+esc(record.info.width)+'×'+esc(record.info.height)+'</span>'
+      +    '</div>'
+      +  '</div>'
+      +'</div>'
+      +'<div class="evidence"><h4>Evidence breakdown</h4>'+evHtml+'</div>'
+      +'<div class="report-actions">'
+      +  '<button class="btn btn-primary btn-sm" type="button" id="dlReport">Download report (JSON)</button>'
+      +  '<button class="btn btn-ghost btn-sm" type="button" id="copySummary">Copy summary</button>'
+      +'</div>'
+      +'<div class="toast" id="toast" aria-live="polite"></div>';
+
+    reportEmpty.style.display="none";
+    scanSteps.classList.remove("on");
+    reportEl.classList.add("on");
+    animateGauge();
+
+    $("dlReport").addEventListener("click", function(){
+      var payload={
+        tool:"TrueLens", generatedAt:new Date().toISOString(),
+        file:{name:record.info.name,type:record.info.type,sizeBytes:record.info.size,
+              width:record.info.width,height:record.info.height,sha256:record.info.hash||null},
+        aiLikelihoodPercent:r.score, verdict:t.tag, evidenceStrength:r.strength,
+        evidence:r.evidence,
+        disclaimer:"Probability estimate from provenance, metadata and pixel signals. Not definitive proof of origin."
+      };
+      var blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
+      var a=document.createElement("a");
+      a.href=URL.createObjectURL(blob);
+      a.download="truelens-report.json";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){URL.revokeObjectURL(a.href);},4000);
+      toast("Report downloaded.");
+    });
+    $("copySummary").addEventListener("click", function(){
+      var text="TrueLens check — "+record.info.name+": "+r.score+"% AI likelihood ("+t.tag.toLowerCase()+", "+r.strength.toLowerCase()+" evidence). Top signals: "
+        + r.evidence.slice(0,3).map(function(e){return e.title;}).join("; ")
+        + ". A probability estimate, not proof.";
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(text).then(function(){toast("Summary copied.");},function(){toast(text);});
+      } else { toast(text); }
+    });
+    function toast(msg){ var el=$("toast"); if(el) el.textContent=msg; }
+  }
+
+  function renderFileMeta(info){
+    var rows=[
+      ["File", info.name],
+      ["Type", info.type || "unknown"],
+      ["Size", fmtBytes(info.size)],
+      ["Dimensions", info.width+" × "+info.height+" px"]
+    ];
+    if(info.duration) rows.push(["Duration", info.duration.toFixed(1)+" s"]);
+    if(info.hash) rows.push(["SHA-256", info.hash.slice(0,32)+"…"]);
+    fileMeta.innerHTML="<table>"+rows.map(function(r){
+      return "<tr><th>"+esc(r[0])+"</th><td class='mono'>"+esc(r[1])+"</td></tr>";
+    }).join("")+"</table>";
+  }
+
+  function renderHistory(){
+    if(!history.length){ historyEl.classList.remove("on"); return; }
+    historyEl.classList.add("on");
+    historyList.innerHTML="";
+    history.forEach(function(rec){
+      var b=document.createElement("button");
+      b.type="button"; b.className="hist-item";
+      b.innerHTML='<img alt="" src="'+rec.thumb+'"><span><span class="hn">'+esc(rec.info.name)+'</span>'
+        +'<span class="hs '+rec.result.band+'">'+rec.result.score+'% AI likelihood</span></span>';
+      b.addEventListener("click", function(){ showRecord(rec); });
+      historyList.appendChild(b);
+    });
+  }
+
+  function showRecord(rec){
+    currentViews={original:rec.thumb, noise:rec.views.noise, edges:rec.views.edges};
+    currentIsVideo=false;
+    previewVideo.style.display="none"; previewVideo.removeAttribute("src");
+    previewImg.style.display="block"; previewImg.src=rec.thumb;
+    preview.classList.add("on");
+    dropzone.style.display="none";
+    $("demoRow").style.display="none";
+    setView("original");
+    renderFileMeta(rec.info);
+    renderReport(rec);
+  }
+
+  function setView(view){
+    var tabs=viewTabs.querySelectorAll(".view-tab");
+    tabs.forEach(function(t){ t.setAttribute("aria-pressed", t.dataset.view===view ? "true":"false"); });
+    if(view==="original"){
+      if(currentIsVideo){ previewVideo.style.display="block"; previewImg.style.display="none"; }
+      else { previewVideo.style.display="none"; previewImg.style.display="block"; previewImg.src=currentViews.original; }
+    } else {
+      previewVideo.style.display="none"; previewImg.style.display="block";
+      previewImg.src = view==="noise" ? currentViews.noise : currentViews.edges;
+    }
+  }
+  viewTabs.addEventListener("click", function(e){
+    var t=e.target.closest(".view-tab"); if(t) setView(t.dataset.view);
+  });
+
+  /* ---------------- scan flow ---------------- */
+  var STEPS=["Reading file structure","Checking Content Credentials (C2PA)","Parsing camera & software metadata","Analysing pixel noise patterns","Scoring the evidence"];
+
+  async function runScan(produceInfo){
+    clearError();
+    reportEl.classList.remove("on");
+    reportEmpty.style.display="none";
+    scanSteps.classList.add("on");
+    previewFrame.classList.add("scanning");
+    stepList.innerHTML=STEPS.map(function(s){
+      return '<div class="step"><span class="box"></span>'+esc(s)+'</div>';
+    }).join("");
+    var stepEls=stepList.querySelectorAll(".step");
+    progressBar.style.width="4%";
+
+    var infoPromise=produceInfo(); /* real work runs while steps animate */
+    for(var i=0;i<STEPS.length;i++){
+      stepEls[i].classList.add("active");
+      await delay(430);
+      stepEls[i].classList.remove("active");
+      stepEls[i].classList.add("done");
+      stepEls[i].querySelector(".box").innerHTML="✓";
+      progressBar.style.width=Math.round(((i+1)/STEPS.length)*100)+"%";
+    }
+    var info;
+    try{
+      info=await infoPromise;
+    }catch(err){
+      scanSteps.classList.remove("on");
+      previewFrame.classList.remove("scanning");
+      reportEmpty.style.display="";
+      showError(err && err.message ? err.message : "That file could not be analysed. Try a JPG, PNG or MP4.");
+      return;
+    }
+    previewFrame.classList.remove("scanning");
+    var result=buildReport(info);
+    var record={info:info, result:result, thumb:info.thumb,
+                views:{noise:info.pixels?info.pixels.noiseURL:"", edges:info.pixels?info.pixels.edgeURL:""}};
+    currentViews={original:info.thumb, noise:record.views.noise, edges:record.views.edges};
+    setView("original");
+    renderFileMeta(info);
+    renderReport(record);
+    history.unshift(record);
+    if(history.length>8) history.pop();
+    renderHistory();
+  }
+
+  async function sha256(buffer){
+    try{
+      if(!(window.crypto && crypto.subtle)) return null;
+      var digest=await crypto.subtle.digest("SHA-256", buffer);
+      return Array.prototype.map.call(new Uint8Array(digest), function(b){
+        return b.toString(16).padStart(2,"0");
+      }).join("");
+    }catch(e){ return null; }
+  }
+
+  function loadImage(url){
+    return new Promise(function(resolve,reject){
+      var img=new Image();
+      img.onload=function(){ resolve(img); };
+      img.onerror=function(){ reject(new Error("That image could not be decoded. Try a JPG, PNG or WEBP file.")); };
+      img.src=url;
+    });
+  }
+
+  function extractSignals(bytes, meta){
+    var head=bytes.subarray(0, Math.min(bytes.length, 4*1024*1024));
+    var tail=bytes.length>4*1024*1024 ? bytes.subarray(bytes.length-1024*1024) : new Uint8Array(0);
+    var text=(bytesToLatin1(head)+bytesToLatin1(tail)).toLowerCase();
+    var aiKeyword=null;
+    for(var i=0;i<AI_KEYWORDS.length;i++){
+      if(text.indexOf(AI_KEYWORDS[i])>-1){ aiKeyword=AI_KEYWORDS[i]; break; }
+    }
+    if(!aiKeyword && meta.software){
+      var sw=meta.software.toLowerCase();
+      for(var j=0;j<AI_KEYWORDS.length;j++) if(sw.indexOf(AI_KEYWORDS[j])>-1){ aiKeyword=AI_KEYWORDS[j]; break; }
+    }
+    return {
+      aiKeyword:aiKeyword,
+      c2pa: text.indexOf("c2pa")>-1 || text.indexOf("contentauth")>-1 || text.indexOf("jumbf")>-1,
+      c2paAI: text.indexOf("trainedalgorithmicmedia")>-1 || text.indexOf("compositewithtrainedalgorithmicmedia")>-1
+    };
+  }
+
+  async function analyseFile(file){
+    if(file.size>40*1024*1024) throw new Error("That file is over 40 MB — too large to analyse on-device. Try a smaller export.");
+    var buffer=await file.arrayBuffer();
+    var bytes=new Uint8Array(buffer);
+    var isVideo=file.type.indexOf("video/")===0;
+    var isImage=file.type.indexOf("image/")===0;
+    if(!isVideo && !isImage) throw new Error("Please choose an image or video file (JPG, PNG, WEBP, MP4…).");
+
+    var meta=parseExif(bytes);
+    var png=(file.type==="image/png") ? parsePngText(bytes) : {texts:{},chunks:[]};
+    Object.keys(png.texts).forEach(function(k){
+      var lk=k.toLowerCase();
+      if(lk==="software" && !meta.software) meta.software=png.texts[k];
+      if((lk==="parameters"||lk==="prompt") && !meta.description) meta.description=png.texts[k];
+    });
+    var sig=extractSignals(bytes, meta);
+    if(png.chunks.indexOf("caBX")>-1) sig.c2pa=true;
+    if(meta.description){
+      var d=meta.description.toLowerCase();
+      for(var i=0;i<AI_KEYWORDS.length;i++) if(d.indexOf(AI_KEYWORDS[i])>-1){ sig.aiKeyword=AI_KEYWORDS[i]; break; }
+    }
+
+    var url=URL.createObjectURL(file);
+    var width,height,duration=null,pixels,thumb;
+
+    if(isImage){
+      currentIsVideo=false;
+      var img=await loadImage(url);
+      width=img.naturalWidth; height=img.naturalHeight;
+      pixels=analysePixels(img,width,height);
+      previewVideo.style.display="none"; previewVideo.removeAttribute("src");
+      previewImg.style.display="block"; previewImg.src=url;
+      thumb=url;
+    } else {
+      currentIsVideo=true;
+      var frame=await grabVideoFrame(url);
+      width=frame.width; height=frame.height; duration=frame.duration;
+      pixels=analysePixels(frame.canvas,width,height);
+      previewImg.style.display="none";
+      previewVideo.style.display="block"; previewVideo.src=url;
+      thumb=frame.canvas.toDataURL("image/jpeg",0.85);
+    }
+
+    return {
+      name:file.name, type:file.type, size:file.size,
+      width:width, height:height, duration:duration,
+      meta:meta, pngTexts:png.texts, pixels:pixels, thumb:thumb,
+      isVideo:isVideo, hash:await sha256(buffer),
+      aiKeyword:sig.aiKeyword, c2pa:sig.c2pa, c2paAI:sig.c2paAI
+    };
+  }
+
+  function grabVideoFrame(url){
+    return new Promise(function(resolve,reject){
+      var v=document.createElement("video");
+      v.muted=true; v.playsInline=true; v.preload="auto"; v.src=url;
+      var timer=setTimeout(function(){ reject(new Error("That video could not be read in the browser. Try an MP4 (H.264) file.")); },12000);
+      v.addEventListener("loadedmetadata", function(){
+        var t=Math.min(1, (v.duration||2)/2);
+        try{ v.currentTime=t; }catch(e){ capture(); }
+      });
+      v.addEventListener("seeked", capture);
+      v.addEventListener("error", function(){ clearTimeout(timer); reject(new Error("That video could not be read in the browser. Try an MP4 (H.264) file.")); });
+      var done=false;
+      function capture(){
+        if(done) return; done=true; clearTimeout(timer);
+        var c=document.createElement("canvas");
+        c.width=v.videoWidth||640; c.height=v.videoHeight||360;
+        c.getContext("2d").drawImage(v,0,0,c.width,c.height);
+        resolve({canvas:c,width:c.width,height:c.height,duration:v.duration||null});
+      }
+    });
+  }
+
+  function startFile(file){
+    if(!file) return;
+    clearError();
+    dropzone.style.display="none";
+    $("demoRow").style.display="none";
+    preview.classList.add("on");
+    runScan(function(){ return analyseFile(file); });
+  }
+
+  /* ---------------- sample scenarios ---------------- */
+  function demoCanvas(kind){
+    var c=document.createElement("canvas");
+    if(kind==="screenshot"){ c.width=585; c.height=1266; }
+    else { c.width=1024; c.height=1024; }
+    var x=c.getContext("2d");
+    if(kind==="ai"){
+      var g=x.createLinearGradient(0,0,0,1024);
+      g.addColorStop(0,"#2b1055"); g.addColorStop(.55,"#7597de"); g.addColorStop(1,"#f6c177");
+      x.fillStyle=g; x.fillRect(0,0,1024,1024);
+      x.fillStyle="#fff3d6"; x.beginPath(); x.arc(512,430,120,0,7); x.fill();
+      x.fillStyle="rgba(255,255,255,.85)";
+      [[240,300,150],[760,240,110],[620,360,80]].forEach(function(cl){
+        x.beginPath(); x.ellipse(cl[0],cl[1],cl[2],cl[2]*0.36,0,0,7); x.fill();
+      });
+      x.fillStyle="#1d3557";
+      x.beginPath(); x.moveTo(0,1024); x.lineTo(300,640); x.lineTo(560,1024); x.closePath(); x.fill();
+      x.fillStyle="#274b73";
+      x.beginPath(); x.moveTo(380,1024); x.lineTo(720,600); x.lineTo(1024,1024); x.closePath(); x.fill();
+      x.fillStyle="rgba(255,255,255,.9)";
+      x.beginPath(); x.moveTo(720,600); x.lineTo(660,680); x.lineTo(780,680); x.closePath(); x.fill();
+    } else if(kind==="camera"){
+      var g2=x.createLinearGradient(0,0,0,1024);
+      g2.addColorStop(0,"#7fb2d9"); g2.addColorStop(.6,"#cfe3ee"); g2.addColorStop(1,"#5d7a4a");
+      x.fillStyle=g2; x.fillRect(0,0,1024,1024);
+      x.fillStyle="#47663a"; x.fillRect(0,700,1024,324);
+      x.fillStyle="#39542e";
+      for(var i=0;i<46;i++){ var tx=Math.random()*1024, th=90+Math.random()*190;
+        x.beginPath(); x.moveTo(tx,720); x.lineTo(tx+26,720-th); x.lineTo(tx+52,720); x.closePath(); x.fill(); }
+      x.fillStyle="#e8e2d2"; x.fillRect(400,760,240,150);
+      x.fillStyle="#8a4b38"; x.beginPath(); x.moveTo(380,760); x.lineTo(520,680); x.lineTo(660,760); x.closePath(); x.fill();
+      x.fillStyle="#4a3a2c"; x.fillRect(495,830,52,80);
+      /* sensor-like grain */
+      var img=x.getImageData(0,0,1024,1024), d=img.data;
+      for(var p=0;p<d.length;p+=4){
+        var nz=(Math.random()-0.5)*26;
+        d[p]+=nz; d[p+1]+=nz; d[p+2]+=nz;
+      }
+      x.putImageData(img,0,0);
+    } else {
+      x.fillStyle="#f2f4f7"; x.fillRect(0,0,585,1266);
+      x.fillStyle="#101828"; x.font="700 34px Sora, sans-serif"; x.fillText("9:41",36,64);
+      x.fillStyle="#ffffff"; x.beginPath(); x.roundRect(28,110,529,430,26); x.fill();
+      var g3=x.createLinearGradient(28,110,557,540);
+      g3.addColorStop(0,"#f59e0b"); g3.addColorStop(1,"#db2777");
+      x.fillStyle=g3; x.beginPath(); x.roundRect(28,110,529,330,26); x.fill();
+      x.fillStyle="#101828"; x.font="700 30px Sora, sans-serif"; x.fillText("Sunset over the bay",52,492);
+      x.fillStyle="#667085"; x.font="400 24px Sora, sans-serif"; x.fillText("Shared 2h ago · 1.2k likes",52,526);
+      for(var r=0;r<4;r++){
+        x.fillStyle="#ffffff"; x.beginPath(); x.roundRect(28,580+r*160,529,132,22); x.fill();
+        x.fillStyle="#e4e7ec"; x.beginPath(); x.arc(92,646+r*160,34,0,7); x.fill();
+        x.fillStyle="#d0d5dd"; x.beginPath(); x.roundRect(148,616+r*160,300,20,10); x.fill();
+        x.beginPath(); x.roundRect(148,652+r*160,210,20,10); x.fill();
+      }
+    }
+    return c;
+  }
+
+  var DEMOS={
+    ai:{name:"sample-ai-render.png", meta:{software:"Stable Diffusion WebUI"},
+        aiKeyword:"stable diffusion", c2pa:false, c2paAI:false, pngTexts:{parameters:"a castle at dusk, ultra detailed"}},
+    camera:{name:"sample-camera-photo.jpg", type:"image/jpeg", meta:{make:"Canon",model:"Canon EOS R6",lens:"RF24-105mm F4 L",dateTimeOriginal:"2026:12:20 17:42:08"},
+        aiKeyword:null, c2pa:false, c2paAI:false, pngTexts:{}},
+    screenshot:{name:"sample-screenshot.png", meta:{},
+        aiKeyword:null, c2pa:false, c2paAI:false, pngTexts:{}}
+  };
+
+  function startDemo(kind){
+    clearError();
+    dropzone.style.display="none";
+    $("demoRow").style.display="none";
+    preview.classList.add("on");
+    currentIsVideo=false;
+    runScan(async function(){
+      var canvas=demoCanvas(kind);
+      var url=canvas.toDataURL("image/png");
+      previewVideo.style.display="none"; previewVideo.removeAttribute("src");
+      previewImg.style.display="block"; previewImg.src=url;
+      var d=DEMOS[kind];
+      var width = kind==="screenshot" ? 1170 : canvas.width;
+      var height = kind==="screenshot" ? 2532 : canvas.height;
+      return {
+        name:d.name, type:d.type||"image/png", size:Math.round(url.length*0.75),
+        width:width, height:height, duration:null,
+        meta:d.meta, pngTexts:d.pngTexts,
+        pixels:analysePixels(canvas,canvas.width,canvas.height),
+        thumb:url, isVideo:false, hash:null, demo:true,
+        aiKeyword:d.aiKeyword, c2pa:d.c2pa, c2paAI:d.c2paAI
+      };
+    });
+  }
+
+  /* ---------------- wiring ---------------- */
+  browseBtn.addEventListener("click", function(e){ e.stopPropagation(); fileInput.click(); });
+  dropzone.addEventListener("click", function(){ fileInput.click(); });
+  dropzone.addEventListener("keydown", function(e){
+    if(e.key==="Enter"||e.key===" "){ e.preventDefault(); fileInput.click(); }
+  });
+  fileInput.addEventListener("change", function(){
+    if(fileInput.files && fileInput.files[0]) startFile(fileInput.files[0]);
+    fileInput.value="";
+  });
+  ["dragenter","dragover"].forEach(function(ev){
+    dropzone.addEventListener(ev, function(e){ e.preventDefault(); dropzone.classList.add("drag"); });
+  });
+  ["dragleave","drop"].forEach(function(ev){
+    dropzone.addEventListener(ev, function(e){ e.preventDefault(); dropzone.classList.remove("drag"); });
+  });
+  dropzone.addEventListener("drop", function(e){
+    var f=e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if(f) startFile(f);
+  });
+  document.addEventListener("paste", function(e){
+    var items=(e.clipboardData||{}).items||[];
+    for(var i=0;i<items.length;i++){
+      if(items[i].type.indexOf("image/")===0){
+        var f=items[i].getAsFile();
+        if(f){ startFile(f); document.getElementById("checker").scrollIntoView({behavior:"smooth"}); }
+        break;
+      }
+    }
+  });
+  document.querySelectorAll("[data-demo]").forEach(function(b){
+    b.addEventListener("click", function(){ startDemo(b.dataset.demo); });
+  });
+  $("againBtn").addEventListener("click", function(){
+    preview.classList.remove("on");
+    reportEl.classList.remove("on");
+    reportEmpty.style.display="";
+    dropzone.style.display="";
+    $("demoRow").style.display="";
+    clearError();
+    dropzone.focus();
+  });
+})();
+</script>
+</body>
+</html>
